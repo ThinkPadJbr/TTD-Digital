@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Verifikasi TTD Digital</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#faf8ff;--card:#fff;--tx:#1d1530;--mu:#6b6280;--ac:#4a2a7a;--ok:#14733b;--okb:#e5f6ec;--no:#b3261e;--nob:#fdeceb;--bd:#ddd5ee}
+@media (prefers-color-scheme:dark){:root{--bg:#16101f;--card:#211833;--tx:#f1ecfa;--mu:#a99fc0;--ac:#b79bf0;--ok:#6fdc9a;--okb:#12301f;--no:#ff8f86;--nob:#3a1715;--bd:#3a2d55}}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:520px;margin:0 auto;padding:18px}
+h1{font-size:19px;margin:4px 0 14px;color:var(--ac)}
+.res{border-radius:14px;padding:18px}
+.res.ok{background:var(--okb);color:var(--ok)}.res.no{background:var(--nob);color:var(--no)}
+.res h2{margin:0 0 4px;font-size:21px}
+dl{margin:14px 0 0;color:var(--tx)}dt{font-size:12px;color:var(--mu);margin-top:12px}dd{margin:0;font-weight:600;font-size:17px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-top:12px}
+input{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button{background:var(--ac);color:var(--bg);border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:600;margin-top:10px}
+.small{font-size:12px;color:var(--mu)}
+</style>
+</head>
+<body>
+<main>
+<h1>Verifikasi TTD Digital</h1>
+<div id="r"></div>
+<div id="manual" class="card" hidden>
+  <p class="small" style="margin:0 0 8px">Pindai QR pada surat dengan kamera atau Google Lens. Atau tempel tautan/kode di sini:</p>
+  <input id="inp" placeholder="https://…#kode">
+  <button id="go">Periksa</button>
+</div>
+<p class="small" style="margin-top:18px">Keaslian diperiksa dengan tanda tangan digital ECDSA P-256. Pemeriksaan berjalan di perangkat Anda, tanpa login. Waktu berasal dari jam perangkat penanda tangan.</p>
+</main>
+<script>
+const KEYS=[{id:1,name:"Utsman Bondowoso",role:"Pembimbing Takhasus Desain",org:"Lembaga Takhasus Ma'had Minhajul Atsar Jember",jwk:{kty:"EC",crv:"P-256",x:"GAvp9AkRCzXhTy8yEcVFmPhcxU8RfKdTf_7jqdj3C_o",y:"4t1Aa7ox0OHCC8CKNI1BEHHeIHF-RvYoHPYcYXVEUCM"}},{id:2,name:"Utsman Bondowoso",role:"Pembimbing Takhasus Desain",org:"Lembaga Takhasus Ma'had Minhajul Atsar Jember",jwk:{kty:"EC",crv:"P-256",x:"puKSi2bAuZ7juk0L3Ocip0RqPWy5jWqSljsCzna1x24",y:"dq5BL04j1c1Hx18Dyrntl5R8mS-UozQDE2pm_QHz21A"}},{id:3,name:"Utsman Bondowoso",role:"Pembimbing Takhasus Desain",org:"Lembaga Takhasus Ma'had Minhajul Atsar Jember",jwk:{kty:"EC",crv:"P-256",x:"bZWhm-6DAuj9rG45YkaYu9grxroDqxMZzp12DNIjzIM",y:"ApDOlku8m1Unr1Ng7KK2U6GLi012VaCFGwZVGGehUYA"}}];
+const A='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const dec=s=>{let n=0n;for(const c of s){const i=A.indexOf(c);if(i<0)throw 0;n=n*62n+BigInt(i)}const r=[];while(n>0n){r.unshift(Number(n&255n));n>>=8n}r.shift();return new Uint8Array(r)};
+const fmt=ts=>new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'full',timeStyle:'short'}).format(new Date(ts*1000))+' WIB';
+async function check(h,subtle){
+  const b=dec(h);if(b.length<70)throw 0;
+  const m=b.slice(0,b.length-64),sig=b.slice(b.length-64);
+  const k=KEYS.find(k=>k.id===m[0]);
+  if(!k)return {ok:false,why:'Kunci penanda tangan tidak terdaftar.'};
+  const pub=await subtle.importKey('jwk',k.jwk,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  if(!await subtle.verify({name:'ECDSA',hash:'SHA-256'},pub,sig,m))return {ok:false,why:'Tanda tangan digital tidak cocok. QR ini kemungkinan dipalsukan atau diubah.'};
+  const ts=new DataView(m.buffer,m.byteOffset).getUint32(1);
+  const [no,per,tem]=new TextDecoder().decode(m.slice(5)).split('\n');
+  return {ok:true,no,per,tem,ts,k};
+}
+function show(res){
+  const d=document.createElement('div');d.className='res '+(res.ok?'ok':'no');
+  const h=document.createElement('h2');h.textContent=res.ok?'TERVERIFIKASI ✓':'TIDAK VALID';d.appendChild(h);
+  const p=document.createElement('div');p.textContent=res.ok?'Surat ini telah ditandatangani secara digital oleh penanda tangan resmi.':res.why;d.appendChild(p);
+  if(res.ok){const dl=document.createElement('dl');
+    [['Ditandatangani oleh',res.k.name],['Jabatan',res.k.role],['Lembaga',res.k.org],['Nomor surat',res.no],['Perihal',res.per],['Tanggal & jam',fmt(res.ts)],['Tempat',res.tem||'-']].forEach(([a,b])=>{const t=document.createElement('dt');t.textContent=a;const v=document.createElement('dd');v.textContent=b;dl.append(t,v)});
+    d.appendChild(dl)}
+  document.getElementById('r').replaceChildren(d);
+  document.getElementById('manual').hidden=res.ok;
+}
+async function run(h){try{show(await check(h,crypto.subtle))}catch(e){show({ok:false,why:'Kode QR rusak atau bukan dari sistem ini.'})}}
+if(typeof document!=='undefined'&&typeof location!=='undefined'){
+  document.getElementById('go').onclick=()=>{const v=document.getElementById('inp').value.trim();const i=v.indexOf('#');run(i>=0?v.slice(i+1):v)};
+  addEventListener('hashchange',()=>run(location.hash.slice(1)));
+  if(location.hash.length>1)run(location.hash.slice(1));else document.getElementById('manual').hidden=false;
+}
+</script>
+</body>
+</html>
